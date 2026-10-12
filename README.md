@@ -5,7 +5,7 @@
 
 **Digital IC Design · Computer Architecture · AI Hardware**
 
-[CCIC Processor](#01--risc-v-processor-design) · [DIC Sensor Interface](#02--digital-sensor-interface) · [Photonics Research](#03--photonic-filter-research) · [GitHub](https://github.com/LaoPenguin)
+[CCIC Processor](#01--risc-v-processor-design) · [DIC Sensor Interface](#02--digital-sensor-interface) · [Photonics Research](#03--photonic-filter-research) · [TDPS Radar & Display](#04--embedded-radar-and-display) · [GitHub](https://github.com/LaoPenguin)
 
 </div>
 
@@ -13,7 +13,7 @@
 
 I am an undergraduate in Microelectronic Science and Engineering in the joint programme between the **University of Electronic Science and Technology of China** and the **University of Glasgow**. My primary interests are digital integrated circuits, processor architecture, and AI hardware.
 
-The projects below follow my work from **processor RTL and execution control** to **digital physical implementation**, complemented by research experience in photonic modelling and experimental data analysis.
+The projects below follow my work from **processor RTL and execution control** to **digital physical implementation**, complemented by photonic research and embedded radar/display integration.
 
 ## 01 · RISC-V Processor Design
 
@@ -79,6 +79,28 @@ Research training in sampled Bragg grating filters, combining reproduction of es
 
 ---
 
+## 04 · Embedded Radar and Display
+
+**TDPS · Cyber Racers · Five-person team · 2026**
+
+`C++` · `ESP32-S3 / FreeRTOS` · `UART / I²C` · `SSD1309 OLED`
+
+Radar sensing and onboard visualisation for a dual-MCU autonomous vehicle. My responsibility was the radar subsystem, OLED screen, and processing the data shown on it.
+
+<p align="center">
+  <a href="projects/TDPS_Radar_Display/README.md"><img src="projects/TDPS_Radar_Display/assets/oled-radar-display.jpg" alt="TDPS OLED displaying radar distance, angle, and a target marker" width="560"></a>
+</p>
+
+*Onboard radar display photographed during the project, reproduced from the team report.*
+
+- **My work:** radar-frame parsing, target distance/angle processing, obstacle-side decision output, and radar/line-status display modes.
+- **Design detail:** separate radar and display tasks, with a cached OLED background and page-based target updates.
+- **Evidence:** the team report records 20/20 correct static obstacle-side decisions and 19/20 correct integrated display-mode switches; the project page separates these historical results from the supplied source version.
+
+**[Explore the project →](projects/TDPS_Radar_Display/README.md)** · [Selected radar and display source](projects/TDPS_Radar_Display/src/README.md)
+
+---
+
 ## Technical toolkit
 
 | Area | Experience |
@@ -86,6 +108,7 @@ Research training in sampled Bragg grating filters, combining reproduction of es
 | Digital design | SystemVerilog, Verilog, VHDL; processor datapaths, control, and handshakes |
 | Verification | Vivado/XSim, self-checking testbenches, whole-core program simulation |
 | Physical implementation | Cadence Innovus; placement, routing, and interpretation of timing/physical checks |
+| Embedded systems | C++, ESP32-S3, FreeRTOS, UART parsing, and OLED visualisation |
 | Research computing | MATLAB modelling; Python, pandas, Matplotlib, and Seaborn |
 
 Each project page identifies my contribution, available evidence, and verification limits. Simulation results, mathematical analysis, and physical implementation results are reported separately.
