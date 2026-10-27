@@ -5,7 +5,7 @@
 
 **Digital IC Design · Computer Architecture · AI Hardware**
 
-[CCIC Processor](#01--risc-v-processor-design) · [DIC Sensor Interface](#02--digital-sensor-interface) · [Photonics Research](#03--photonic-filter-research) · [TDPS Radar & Display](#04--embedded-radar-and-display) · [GitHub](https://github.com/LaoPenguin)
+[CCIC Processor](#01--risc-v-processor-design) · [DIC Sensor Interface](#02--digital-sensor-interface) · [Photonics Research](#03--photonic-filter-research) · [TDPS Radar & Display](#04--embedded-radar-and-display) · [GFET Modelling](#05--gfet-device-modelling) · [GitHub](https://github.com/LaoPenguin)
 
 </div>
 
@@ -13,7 +13,7 @@
 
 I am an undergraduate in Microelectronic Science and Engineering in the joint programme between the **University of Electronic Science and Technology of China** and the **University of Glasgow**. My primary interests are digital integrated circuits, processor architecture, and AI hardware.
 
-The projects below follow my work from **processor RTL and execution control** to **digital physical implementation**, complemented by photonic research and embedded radar/display integration.
+The projects below follow my work from **processor RTL and execution control** to **digital physical implementation**, complemented by device simulation, photonic research, and embedded radar/display integration.
 
 ## 01 · RISC-V Processor Design
 
@@ -101,6 +101,26 @@ Radar sensing and onboard visualisation for a dual-MCU autonomous vehicle. My re
 
 ---
 
+## 05 · GFET Device Modelling
+
+**Introductory undergraduate research · Four-person team · September 2024**
+
+`Silvaco ATLAS` · `DeckBuild` · `TonyPlot / TonyPlot3D` · `Device Simulation`
+
+An exploratory study of graphene field-effect transistors motivated by biosensing, covering simplified device models, gate/drain bias sweeps, and electrical-result analysis.
+
+[![Archived GFET transfer curves from the undergraduate research report](projects/GFET_Device_Modelling/assets/transfer-characteristics.png)](projects/GFET_Device_Modelling/README.md)
+
+*Simulated transfer characteristics from the team report. These illustrate the investigated model response; biological sensing performance was not demonstrated.*
+
+- **My work:** participated throughout modelling, simulation, and result analysis; reviewed the report, whose main drafting was undertaken by teammates.
+- **Technical focus:** mesh and material setup, transfer/output characteristics, effective terminal resistance, and an exploratory thermal investigation.
+- **Evidence:** archived report figures and surviving simulation inputs. The project page distinguishes the studied bias range from a validated sensing optimum and explains the unresolved thermal result.
+
+**[Explore the project →](projects/GFET_Device_Modelling/README.md)** · [Model assumptions and literature](projects/GFET_Device_Modelling/technical-notes.md)
+
+---
+
 ## Technical toolkit
 
 | Area | Experience |
@@ -108,6 +128,7 @@ Radar sensing and onboard visualisation for a dual-MCU autonomous vehicle. My re
 | Digital design | SystemVerilog, Verilog, VHDL; processor datapaths, control, and handshakes |
 | Verification | Vivado/XSim, self-checking testbenches, whole-core program simulation |
 | Physical implementation | Cadence Innovus; placement, routing, and interpretation of timing/physical checks |
+| Device simulation | Silvaco ATLAS/DeckBuild; device setup, bias sweeps, and TonyPlot visualisation |
 | Embedded systems | C++, ESP32-S3, FreeRTOS, UART parsing, and OLED visualisation |
 | Research computing | MATLAB modelling; Python, pandas, Matplotlib, and Seaborn |
 
