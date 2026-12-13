@@ -1,84 +1,57 @@
-# Radar Sensing and OLED Visualisation for an Autonomous Vehicle
+[← Portfolio](../../README.md) · 05 / Embedded systems
 
-**Context:** Team Design Project and Skills (TDPS), 2026
+# Vehicle radar and OLED display
 
-**Team:** Cyber Racers, Team 70 · five students
+**Team Design Project and Skills** · Cyber Racers, Team 70 · Five students · 2026
 
-**My responsibility:** radar subsystem, OLED display, and display-data processing
+`C++` · `ESP32-S3` · `ESP-IDF / FreeRTOS` · `UART / I²C`
 
-**Tools:** C++, ESP32-S3, ESP-IDF, FreeRTOS, UART, software I²C
+I built the radar and display subsystem for a vehicle that followed a marked course and steered around obstacles. It turns a stream of target coordinates into a direction request for the vehicle and a live view of the nearest target. The team recorded **20 correct decisions in 20 static trials** and **19 successful display switches in 20 integration trials**.
 
-## Overview
+[Frame parser](src/hlk_2450_parser.cpp) · [Decision logic](src/radar_display.cpp) · [OLED driver](src/ssd1309.cpp) · [Prototype tests](#prototype-tests)
 
-Our team developed an autonomous vehicle that followed a marked track, sent LoRa messages at arch markers, and selected a path around an obstacle. The system divided motion control on an STM32F103 from sensing, communication, and visualisation on an ESP32-S3.
+<p align="center">
+  <a href="assets/oled-radar-display.jpg"><img src="assets/oled-radar-display.jpg" width="560" alt="OLED showing a target on a radar fan, 100 cm away at an angle of minus 21 degrees"></a>
+</p>
 
-I was responsible for the radar and display work: turning radar data into usable target information and an obstacle-side decision, and making sensor state visible on an onboard OLED. This project complemented my digital IC work with experience in embedded interfaces, data representation, and hardware/software integration.
+*The vehicle’s 128 × 64 SSD1309 OLED shows distance, angle and direction on a single screen. Team report, page 8, Figure 11.*
 
-[![OLED showing a fan-shaped radar view and distance and angle readout](assets/oled-radar-display.jpg)](assets/oled-radar-display.jpg)
+## From radar frame to turn request
 
-*Onboard OLED radar view, reproduced from the team report, page 8, Figure 11. The display shows a target marker with distance and angle information. This is a photograph of the course prototype, not a rendered mockup.*
+The STM32F103 handled motion control. My ESP32-S3 subsystem processed radar readings and updated the screen while the rest of the team worked on line following, route execution, motor control and LoRa communication.
 
-## My contribution
+1. **Decode the frame.** The HLK-LD2450 sends 30-byte UART frames at 256,000 baud. I checked the header and tail, decoded the module’s signed coordinate format and skipped empty target slots.
+2. **Select a target.** I compared squared distances for up to three slots, then computed distance and angle for the nearest target. Only that target went to the display and decision logic.
+3. **Decide on a direction.** The saved configuration accepts readings from 30 to 120 cm and averages angles over three seconds. A mean angle above +5° requests a left turn. Below −5° it requests a right turn. Inside the deadband or without usable readings, the window ends without a command.
 
-- **Radar processing:** integrated HLK-LD2450 frame parsing, decoded target coordinates, and derived distance and angle for display and obstacle-side decisions.
-- **Display implementation:** implemented the SSD1309 OLED interface and rendering logic for a radar view and a large, readable line-sensor status view.
-- **Data handling:** selected a target from the radar payload, managed target freshness for display, and connected display modes to the vehicle's operating stage.
-- **Subsystem integration:** provided a compact radar decision to the STM32 side while keeping display and radar processing on the ESP32-S3.
+The sampling window reduces reliance on any single reading but leaves the vehicle less time to turn. The report also notes lower accuracy below approximately 30 cm.
 
-The line-following controller, motor control, route execution, LoRa subsystem, and overall vehicle outcome were team work. They provide context for my subsystem rather than additional claims of individual authorship. The screen is an **OLED**, specifically an SSD1309-based 128 × 64 display.
+## Keeping the screen responsive
 
-## Technical work
+Radar reception and display refresh run in separate FreeRTOS tasks. I cached the radar background, then restored and redrew only the display pages affected by a moving target. The driver uses software I²C, with at least 100 ms between updates. A target expires after 500 ms without a fresh reading.
 
-### 1. From a UART byte stream to target information
+The second mode displays [eight line-sensor bits](src/line_input.cpp) in large type, alongside encoder data provided by another module. This let the team inspect sensor states directly on the vehicle.
 
-The archived implementation consumes the HLK-LD2450 stream at a configured **256,000 baud**. Its parser collects fixed **30-byte frames**, checks header and tail markers, and decodes the coordinate fields using the module's signed representation.
+## Prototype tests
 
-Each frame contains up to three target slots. The parser skips empty slots, selects the nearest target using squared distance, and converts X/Y coordinates into distance in centimetres and angle in hundredths of a degree. It exposes one selected target; this is not a multi-target tracking system.
+[![Prototype log identifying an obstacle on the right and issuing a left-turn request](assets/radar-decision-log.png)](assets/radar-decision-log.png)
 
-[Read the parser →](src/hlk_2450_parser.cpp)
+*Obstacle on the right, turn request to the left. Team report, page 8, Figure 10.*
 
-### 2. Turning target data into a vehicle decision
-
-The retained ESP32-S3 code collects usable target angles over a sampling window and compares their average with an angular deadband. A right-side obstacle requests a left turn, and vice versa. Within the deadband, or with no usable samples, that window produces no direction command.
-
-In the supplied configuration, the sampling window is **3 seconds**, the accepted distance interval is **30–120 cm**, and the deadband is **±5°**. These are implementation settings, not measured response-time guarantees or sensor accuracy specifications. This trades an immediate response for a decision based on multiple samples, so vehicle speed and available decision time remain integration constraints.
-
-The report describes an earlier GPIO decision interface, whereas the supplied implementation sends `left`/`right` over the STM32 UART link. The source and report are therefore presented as separate development artifacts, not as a confirmed identical firmware revision.
-
-[Read the radar task and decision logic →](src/radar_display.cpp)
-
-### 3. Making sensor state visible on a small display
-
-The OLED driver uses software I²C and page-based drawing on a **128 × 64** screen. A cached radar background is combined with a target-point overlay; when the point moves, the affected display pages are restored and redrawn. The display also has a line-status mode showing eight sensor bits, with encoder information supplied by another module.
-
-Radar reception and display refresh run in separate FreeRTOS tasks. The configuration limits display updates to intervals of at least **100 ms** and expires a target after **500 ms** without a fresh update. This is a freshness policy for the display, not a claim that every malformed or missing frame is concealed. The OLED supports debugging and observation; it is not itself a motion-control sensor.
-
-[Read the OLED driver →](src/ssd1309.cpp) · [Read line-status input handling →](src/line_input.cpp)
-
-## Results and evidence
-
-[![Archived radar log reporting a right-side obstacle and a left-turn command](assets/radar-decision-log.png)](assets/radar-decision-log.png)
-
-*Radar decision printout from the team report, page 8, Figure 10. It illustrates obstacle-side interpretation and a corresponding direction command. The screenshot belongs to the reported prototype; its individual readings are not a calibration or accuracy test.*
-
-The following are **results recorded in the team report**, not tests rerun for this portfolio:
-
-| Test | Reported result | Source |
+| Team report | Result | Location |
 | --- | --- | --- |
-| Static obstacle-side classification | 20 correct decisions in 20 trials | Page 8, Section IV-C |
-| Radar UART endurance | One hour with no reported overflow or watchdog reset | Page 8, Table IX |
-| Integrated OLED mode switching | 19 correct switches in 20 trials | Page 9, Table X |
-| Integrated decision transfer | 19 detections in 20 trials for the reported GPIO interface | Page 9, Table X |
-| Team final demonstration | Completed the autonomous task sequence, including obstacle avoidance; recorded track time 2 min 35 s | Page 9, Table XI |
+| Static obstacle-side classification | 20/20 correct | p. 8, §IV-C |
+| Radar UART endurance | 1 hour without reported overflow or watchdog reset | p. 8, Table IX |
+| OLED mode switching | 19/20 successful | p. 9, Table X |
+| Decision transfer over GPIO | 19/20 detected | p. 9, Table X |
+| Final vehicle demonstration | Track completed in 2 min 35 s, including obstacle avoidance | p. 9, Table XI |
 
-The report notes reduced radar accuracy below approximately 30 cm and sensitivity to the time available for a decision. Successful static classification did not imply perfect integrated operation, as the mode-switch and decision-transfer results show. These small tests describe the tested course conditions rather than a general reliability guarantee.
+The prototype log includes readings below 30 cm, and the report describes a GPIO link. The [available firmware](src/radar_display.cpp) uses a 30 cm lower limit and sends `left` or `right` over UART. The test counts describe the prototype in the report.
 
 ## Selected source
 
-[Browse the radar and display source →](src/README.md)
+[Browse the eight C++ source and header files](src/README.md) for parsing, decision logic, display updates and line status. The selection omits board configuration, application startup and other vehicle modules, so it requires the original project to build and flash.
 
-The public selection contains eight original C++ source/header files for the parser, radar/display tasks, OLED driver, and line-status input. It is an **implementation excerpt for technical review**, not a complete flashable vehicle project. Board configuration, credentials, unrelated team modules, SDK files, and generated build artifacts are excluded.
+---
 
-The source was inspected to document its behaviour. It has not been rebuilt or rerun on hardware for this portfolio, and its exact correspondence to the firmware used for the report's measurements has not been established. Selected report figures are included above; the full team report remains in the local reference archive.
-
-[← Back to the portfolio](../../README.md)
+[← Bragg grating filters](../EC-4PS-SBG_Photonic%20Filter/README.md) · [All projects](../../README.md) · [Graphene FET study →](../GFET_Device_Modelling/README.md)

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="192" viewBox="0 0 520 192" role="img" aria-labelledby="title desc">
+  <title id="title">Common-centroid PMOS input pair</title>
+  <desc id="desc">The top row is D A B B A D and the lower row is D B A A B D. The four units of each transistor have the same centroid.</desc>
+  <defs>
+    <g id="a">
+      <rect x="-30" y="-23" width="60" height="46" rx="5" fill="#195956" stroke="#76e6d6"/>
+      <text y="8" fill="#a2f7ee">A</text>
+    </g>
+    <g id="b">
+      <rect x="-30" y="-23" width="60" height="46" rx="5" fill="#754328" stroke="#ffbf80"/>
+      <text y="8" fill="#ffe1bb">B</text>
+    </g>
+    <g id="d">
+      <rect x="-30" y="-23" width="60" height="46" rx="5" fill="#233d50" stroke="#7794a5"/>
+      <text y="8" fill="#c3d8e3">D</text>
+    </g>
+  </defs>
+  <rect width="520" height="192" rx="10" fill="#0c2235"/>
+  <path d="M260 10v128M24 74h472" stroke="#829eac" stroke-dasharray="4 4"/>
+  <circle cx="260" cy="74" r="4" fill="#fff"/>
+  <g font-family="Segoe UI, Arial, sans-serif" text-anchor="middle">
+    <g font-size="23" font-weight="bold">
+      <use href="#d" x="70" y="44"/><use href="#a" x="146" y="44"/><use href="#b" x="222" y="44"/>
+      <use href="#b" x="298" y="44"/><use href="#a" x="374" y="44"/><use href="#d" x="450" y="44"/>
+      <use href="#d" x="70" y="104"/><use href="#b" x="146" y="104"/><use href="#a" x="222" y="104"/>
+      <use href="#a" x="298" y="104"/><use href="#b" x="374" y="104"/><use href="#d" x="450" y="104"/>
+    </g>
+    <g font-size="17" fill="#e2eef4">
+      <text x="83" y="165"><tspan fill="#a2f7ee" font-weight="bold">A</tspan> / input 1</text>
+      <text x="242" y="165"><tspan fill="#ffe1bb" font-weight="bold">B</tspan> / input 2</text>
+      <text x="417" y="165"><tspan fill="#c3d8e3" font-weight="bold">D</tspan> / edge dummy</text>
+    </g>
+  </g>
+</svg>

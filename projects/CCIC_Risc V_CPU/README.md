@@ -1,54 +1,57 @@
-# RISC-V Processor Design — CCIC
+[← Portfolio](../../README.md) · 01 / Integrated circuits
 
-**Context:** two-person competition team, 2026  
-**Award:** Southwest China Regional Third Prize  
-**Tools:** SystemVerilog, Vivado, XSim
+# Four-stage RISC-V processor
 
-## Overview
+**CCIC · Southwest China Regional Third Prize** · Two-person team · 2026
 
-We developed a four-stage RISC-V processor with instruction fetch, decode, execution/load-store, and writeback stages. The competition submission implemented RV32I. A subsequent extension around mid-July 2026 added multiplication/division support and CSR-related adaptations.
+`SystemVerilog` · `Vivado` · `XSim` · `RV32I / RV32IM`
 
-## My contribution
+I designed the instruction fetch, decode and execute stages of our RV32I competition processor. My teammate implemented the load/store unit and writeback. We designed the architecture and interfaces together and wrote the processor RTL from scratch.
 
-- Designed and implemented the IF, ID, and EX stages.
-- Implemented a register pending table as a simplified scoreboard. Its intended role was to track operand readiness and coordinate dependent instruction issue with result broadcasts.
-- Revised stall/ready propagation and retained valid state and instruction data independently in each stage to address long control paths into IF.
-- For the later RV32M extension, implemented multiplication/division decode, arithmetic units, execution-path integration, backpressure control, and CSR-related logic.
-
-My teammate primarily implemented LSU and WB, including subsequent data-bus FIFO work and the unified WB flush sequence. We discussed system-level design decisions together.
+[Architecture](#competition-architecture) · [Pipeline control](#pipeline-control) · [RV32M extension](#rv32m-extension) · [Competition video](videos/rv32i-coe0-demo.mp4)
 
 ## Competition architecture
 
-![Competition RV32I processor architecture](assets/rv32i-architecture.png)
+[![RV32I architecture with fetch, decode, execute, load/store, writeback and the peripheral bridge](assets/rv32i-architecture.png)](assets/rv32i-architecture.png)
 
-The competition architecture already includes the register pending table. My main implementation responsibility was IF–ID–EX; LSU and WB were primarily my teammate's responsibility. This figure is the original project diagram, rather than an independently verified netlist schematic.
+*The competition design grouped execution and load/store work in the third stage. The register pending table appears at the bottom of the decode block. Open the diagram for the full-resolution signal labels.*
 
-## Design decisions
+## Pipeline control
 
-### Control-path timing
+### Keeping dependent instructions in order
 
-High fan-in and fan-out around IF made routing delay a concern. I adjusted stall/ready propagation and gave each stage local valid/data storage. The revised design was exercised through whole-core programs; dedicated backpressure corner-case testing was not performed. No before/after timing improvement is claimed.
+I implemented a register pending table as a small scoreboard. When an instruction needs a register with an outstanding write, decode checks whether the producing instruction has broadcast the result. A matching broadcast makes the operand available for forwarding. Otherwise, the dependent instruction waits.
 
-### Later arithmetic extension
+A producer tag distinguishes successive writes to the same register. This matters when an older result arrives after a newer instruction has already claimed the destination. I used this mechanism in the in-order core with future extensions in mind.
 
-The currently retained RTL uses a registered multiplication datapath described with the `*` operator, with signed/unsigned operand extension and high/low result selection. It does not directly instantiate a ready-made multiplier IP.
+### Shortening the path back to fetch
 
-The divider uses radix-16 iteration: four bits per iteration and eight iterations for a 32-bit operation. Divisor multiples are precomputed and registered. Both units retain results under WB backpressure and support cancellation. These structures reflect a trade-off between arithmetic latency and timing; no comparative radix benchmark is claimed.
+The critical path into fetch had high fan-in and fan-out. Routing accounted for much of the delay, so I changed how stalls and readiness propagated between stages. Each stage held its own valid bit and instruction data while the next stage was blocked.
 
-## Validation and results
+I exercised this control logic with whole-core programs. The project did not include a dedicated backpressure test suite or a controlled before-and-after timing comparison.
 
-| Stage | Validation | Scope |
-| --- | --- | --- |
-| Competition RV32I | Bitstreams tested through the organiser-provided board platform; coe0/coe1/coe2 demonstration recordings retained | Typically operated at 125 MHz; some limiting cases required 120 MHz, according to my project records and recollection. The platform's backend hardware has not been independently identified here. |
-| Subsequent RV32IM extension | Whole-core programs containing multiply/divide instructions run in Vivado/XSim; CSR adaptations completed | Functional RTL simulation, not a claim of full ISA compliance or physical-board testing. |
-| Subsequent physical implementation | Reported post-route timing pass at 150 MHz | The corresponding implementation report and source revision are still being matched before this metric is used as a verified headline result. |
+## RV32M extension
 
-The preliminary report's reference to a 100 MHz fallback was identified by me as inaccurate; the recalled operating frequency is 120 MHz. The associated recording still needs to be checked before presenting this as a video-verified result.
+After the competition, in July 2026, I implemented multiply/divide decoding, both arithmetic units and the backpressure logic that connects them to the pipeline. I also adapted the control and status register (CSR) logic. My teammate added a data-bus FIFO and unified the writeback flush sequence.
 
-## Materials
+| Unit | Implementation |
+| --- | --- |
+| Multiplier | Registered RTL using the `*` operator, signed and unsigned operand extension, and high or low result selection |
+| Divider | Radix-16 iteration with registered divisor multiples, producing four quotient bits per step over eight iterations for a 32-bit operation |
+| Writeback interface | Both units hold completed results under backpressure and discard cancelled operations |
 
-- Architecture diagram: included above.
-- [Competition RV32I coe0 demonstration video](videos/rv32i-coe0-demo.mp4) — original supplied recording, approximately 73 MiB. This supports the competition-stage demonstration only; it is not evidence of the later RV32IM extension or 150 MHz timing result. The full recording has not yet been independently reviewed for this portfolio.
-- Source code and raw timing/resource reports: not distributed in this portfolio.
+## Validation
 
-The competition architecture and later extension are presented separately so that the original demonstrations are not mistaken for evidence of the later RV32IM implementation.
+| Stage | Test and result |
+| --- | --- |
+| Competition · RV32I | We uploaded a bitstream to the organizer’s virtual board environment. We typically ran at 125 MHz and used 120 MHz in some limiting cases. |
+| Extension · RV32IM | I ran whole-core programs containing multiply and divide instructions in Vivado/XSim. |
+| Extension · FPGA implementation | I recorded a 150 MHz post-route timing pass in Vivado. The exact RTL revision for this run remains unverified. |
+
+**[Watch or download the RV32I competition run · MP4, 73 MiB](videos/rv32i-coe0-demo.mp4)**
+
+The recording shows the RV32I competition run. The clock settings come from my project notes and recollection. The 150 MHz figure refers only to the later timing analysis. Our tests did not cover a physical board or full ISA compliance. The processor RTL and implementation reports remain private.
+
+---
+
+[All projects](../../README.md) · [UMC 180 nm bandgap test chip →](../UMC180_Bandgap/README.md)

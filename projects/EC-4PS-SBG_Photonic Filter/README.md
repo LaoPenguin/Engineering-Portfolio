@@ -1,47 +1,44 @@
-# Widely Tunable Photonic Filters for Next-Generation Optical Communication
+[← Portfolio](../../README.md) · 04 / Photonics
 
-**Context:** University of Glasgow summer research, July–August 2025  
-**Supervision:** Professor Lianping Hou and Dr Simeng Zhu  
-**Methods:** MATLAB transfer-matrix modelling, optical-path adjustment, Python spectrum visualisation
+# Sampled Bragg grating filters
 
-## Research focus
+**University of Glasgow summer research** · July–August 2025
 
-This project introduced me to sampled Bragg grating photonic filters and the relationship between grating structure and spectral response. It primarily involved reproducing established models, with additional exploration of parameter and structural variants.
+Supervised by Professor Lianping Hou and Dr. Simeng Zhu
 
-## My contribution
+`MATLAB` · `Transfer-matrix method` · `Optical measurements` · `Python`
 
-- Studied and modified supervisor-provided MATLAB modelling code, exploring grating structure, phase-shift placement, and chirp parameters.
-- Observed passband-position changes when adjusting phase-shift placement; no quantitative tuning relationship is claimed here.
-- Participated in connecting and adjusting the experimental optical path for existing research-group samples.
-- Used Python to process and plot experimental spectra and prepared an English research report.
+How does the position of a phase shift affect a filter’s passband? I explored this question in a MATLAB transfer-matrix model. In the lab, I helped connect and adjust the optical path and plotted spectra from two existing devices.
 
-The experimental samples were pre-existing group devices, not devices fabricated from my simulation design. Experimental characterisation is therefore not presented as direct quantitative validation of my model. The work demonstrates model interpretation, debugging, experimental participation, and technical communication alongside my primary interest in digital IC design.
+[Experimental spectra](#experimental-spectra) · [Plotting example](#plotting-example) · [Python source](demo/Lab_Data.py)
 
-## Selected experimental spectra
+## Modeling
 
-![Experimental spectrum of the first existing group sample](assets/experimental-spectrum-1.png)
+I reproduced the reference model from my supervisors’ MATLAB code, then varied the grating structure, phase-shift positions and chirp parameters. Moving a phase shift changed the passband position in simulation. I observed the shift qualitatively and did not derive a calibrated tuning law.
 
-*Figure 1. Spectrum reproduced from my summer research report, page 11, Figure 8. The device was an existing research-group sample. I participated in optical-path connection/adjustment and processed the experimental data for plotting.*
+## Experimental spectra
 
-![Experimental spectrum of the second existing group sample](assets/experimental-spectrum-2.png)
+I processed the measurements in Python and prepared an English research report. Both samples came from the research group’s existing collection, so the spectra document the lab work separately from the model variations.
 
-*Figure 2. Spectrum reproduced from the same report, page 11, Figure 9, for a second existing sample. These are archived report figures, not newly reproduced plots. The original axis labels are retained; without the raw data and reference measurement, the vertical values should not be interpreted as independently verified insertion loss.*
+[![First sample with a group of narrow spectral features near 1550 nm](assets/experimental-spectrum-1.png)](assets/experimental-spectrum-1.png)
 
-These figures illustrate experimental participation and spectrum visualisation. They are not direct quantitative validation of my simulated structure. Original experimental data are not distributed.
+*Sample 1 · Summer research report, page 11, Figure 8. The closely spaced features near 1550 nm are visible in the measured trace.*
 
-## Public demonstration
+[![Second sample’s measured spectral response from the Glasgow research report](assets/experimental-spectrum-2.png)](assets/experimental-spectrum-2.png)
 
-[Lab_Data.py](demo/Lab_Data.py) is an adapted standalone plotting example. It uses an explicitly synthetic dataset and is intended only to demonstrate the plotting workflow.
+*Sample 2 · Page 11, Figure 9. Both figures preserve the original axis labels. Interpreting the vertical values as insertion loss would require the raw data and a reference measurement.*
 
-```shell
-python -m pip install -r requirements.txt
+## Plotting example
+
+The [Python example](demo/Lab_Data.py) reads a [synthetic spectrum](demo/synthetic_spectrum.csv) and produces a labeled plot with pandas, Matplotlib and Seaborn. With your Python environment active, run these commands in the [demo directory](demo/).
+
+```sh
+pip install -r requirements.txt
 python Lab_Data.py
 ```
 
-Run these commands from the `demo` directory. The script saves `synthetic-spectrum.png` there.
+The script writes `synthetic-spectrum.png` next to the CSV. The example illustrates the plotting workflow only. The experimental data, core MATLAB models and full research report remain private.
 
-The synthetic data and resulting figure are **not measurements, not a reproduction of the research results, and not evidence of device performance**.
+---
 
-## Disclosure scope
-
-Core simulation code, raw experimental data, and the complete report are not distributed. Only the two selected report figures above are included. The original experimental data files and the exact correspondence between archived simulation scripts and report figures have not yet been located. No claim of reproducible research results is made by this public plotting demonstration.
+[← PT100 sensor interface](../DIC_Sensor_Interface/README.md) · [All projects](../../README.md) · [Vehicle radar and display →](../TDPS_Radar_Display/README.md)

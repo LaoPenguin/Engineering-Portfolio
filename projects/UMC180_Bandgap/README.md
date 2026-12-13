@@ -1,4 +1,4 @@
-[← Engineering portfolio](../../README.md)　/　Integrated circuits　/　02
+[← Portfolio](../../README.md) · 02 / Integrated circuits
 
 # UMC 180 nm bandgap reference test chip
 
@@ -6,11 +6,11 @@
 
 `Cadence Virtuoso` · `ADE L` · `Calibre nmDRC / nmLVS / xRC` · `XStream`
 
-I laid out a two-stage, Miller-compensated op-amp and integrated it into a bandgap reference core supplied by the course partner. The main constraint was fitting the amplifier around an existing ground connection while keeping the differential inputs symmetric.
+I laid out a two-stage, Miller-compensated op-amp and integrated it into a bandgap reference core supplied by the course partner. I had to fit the amplifier around an existing ground connection while keeping the differential inputs symmetric. With a 1 pF load, post-layout simulation of the amplifier gave **92.86 dB open-loop gain at 10 Hz** and **51.55° phase margin**.
 
-**Tape-out status** · I submitted the top-level GDSII to the project team for reticle assembly. We are awaiting silicon. All electrical results below come from amplifier simulations.
+**Awaiting silicon** · I submitted the top-level GDSII to the project team for reticle assembly. All electrical results below come from amplifier simulations.
 
-[Layout decisions](#layout-decisions) · [Extracted results](#extracted-results) · [Chip integration](#chip-integration) · [Verification](#verification)
+[Layout](#layout-decisions) · [AC results](#extracted-results) · [Integration](#chip-integration) · [Verification](#verification)
 
 [![Bandgap core with the PNP array on the left and the integrated amplifier at upper right](assets/bandgap-core.jpg)](assets/bandgap-core.jpg)
 
@@ -20,14 +20,13 @@ I laid out a two-stage, Miller-compensated op-amp and integrated it into a bandg
 
 ### Keep the input pair symmetric
 
-I split the PMOS input pair into unit devices and placed them in two rows with a common centroid. The two devices share the same average position in both directions, reducing sensitivity to first-order spatial gradients. I routed the two inputs out of the center and placed edge dummies around the array.
+I split each PMOS input transistor into four units and arranged the two groups around a common centroid. Both groups share the same average position in each direction, which reduces sensitivity to first-order process gradients. I routed the inputs out of the center and placed dummy devices at the edges.
 
-```text
-D   A   B   B   A   D       A, B   PMOS input devices
-D   B   A   A   B   D       D      Edge dummy
-```
+<p align="center">
+  <img src="assets/input-pair.svg" width="520" alt="Common-centroid PMOS array. Top row D A B B A D, bottom row D B A A B D. A and B are the two input devices and D marks edge dummies.">
+</p>
 
-I included the dummy transistors and resistors in the schematic so that layout-versus-schematic (LVS) checks also covered their connections. The second stage uses a series nulling resistor and a 2 × 2 array of metal–insulator–metal capacitors for Miller compensation.
+I included the dummy transistors and resistors in the schematic so that layout-versus-schematic (LVS) checks also covered their connections. For Miller compensation, I connected two resistors in series and laid out four parallel metal–insulator–metal capacitors in a 2 × 2 array.
 
 [![Final amplifier layout with the differential pair at left and four Miller capacitors at right](assets/amplifier-layout.jpg)](assets/amplifier-layout.jpg)
 
@@ -56,26 +55,28 @@ Two irregular spaces remained in the core. I used them for NMOS decoupling capac
 
 I used Calibre xRC to extract resistance, ground capacitance and coupling capacitance from the final amplifier layout, then loaded the DSPF netlist in ADE L. I compared the two input nets to check the symmetry of the routing.
 
-| Input | R segments | Ground C | Coupling C | Sum |
-| --- | ---: | ---: | ---: | ---: |
-| `VIN` | 25 | 1.60060 fF | 3.12988 fF | **4.73048 fF** |
-| `VIP` | 25 | 1.60060 fF | 3.12988 fF | **4.73048 fF** |
+| Extracted quantity | `VIN` | `VIP` |
+| --- | ---: | ---: |
+| Resistor segments | 25 | 25 |
+| Ground C (fF) | 1.60060 | 1.60060 |
+| Coupling C (fF) | 3.12988 | 3.12988 |
+| **Total C (fF)** | **4.73048** | **4.73048** |
 
-The two sums agree at the precision shown in the extraction report. Segment counts describe the extracted network topology. Device mismatch and input offset would require separate analysis.
+Both nets have the same reported capacitance to the precision shown. The segment count describes the extracted resistor network. Device mismatch and input offset would require separate analysis.
 
 ### Schematic and post-layout AC simulations
 
-I compared the amplifier at the same process corner and supply voltage with a **1 pF load**. Unity-gain frequency fell by **1.73%** and phase margin fell by **1.24°**. Open-loop gain at 10 Hz changed by just **0.0066 dB**.
+I held the process corner, supply voltage and **1 pF load** constant. After extraction, unity-gain frequency fell by **1.73%** and phase margin fell by **1.24°**. Open-loop gain at 10 Hz changed by just **−0.0066 dB**.
 
-| Amplifier metric | Schematic | Extracted | Change |
-| --- | ---: | ---: | ---: |
-| Open-loop gain at 10 Hz | 92.8708 dB | 92.8642 dB | −0.0066 dB |
-| Unity-gain frequency | 2.53998 MHz | 2.49607 MHz | −1.73% |
-| Phase margin at unity gain | 52.79° | 51.55° | −1.24° |
-| PSRR at 10 Hz | 117.5887 dB | 120.4043 dB | +2.8156 dB |
-| CMRR at 10 Hz | 95.2399 dB | 95.4376 dB | +0.1977 dB |
+| Amplifier metric | Pre-layout | Post-layout |
+| --- | ---: | ---: |
+| Gain at 10 Hz (dB) | 92.8708 | 92.8642 |
+| Unity-gain frequency (MHz) | 2.53998 | 2.49607 |
+| Phase margin (°) | 52.79 | 51.55 |
+| PSRR at 10 Hz (dB) | 117.5887 | 120.4043 |
+| CMRR at 10 Hz (dB) | 95.2399 | 95.4376 |
 
-*Source · Project report, §§4.1–4.2. The schematic gain uses the corrected 10 Hz waveform reading recorded in the report. These results cover the amplifier at one operating condition. Full-chip temperature drift and startup across process, voltage and temperature remain uncharacterized here.*
+*Project report, §§4.1–4.2. The pre-layout gain uses the corrected 10 Hz waveform reading. This comparison covers one operating condition. It leaves open how the complete reference starts up and drifts with temperature across process and supply variations.*
 
 ## Chip integration
 
@@ -91,17 +92,19 @@ Two open nets remained after integration. I traced the enable and bias-monitor p
 
 ## Verification
 
-| Calibre LVS level | Ports | Nets | Instances after reduction | Result |
-| --- | ---: | ---: | ---: | --- |
-| Amplifier · `AMP_BG` | 6/6 | 11/11 | 18/18 | Correct |
-| Bandgap core · `BG` | 8/8 | 27/27 | 50/50 | Correct |
-| Test chip · `TOP_BG` | 8/8 | 28/28 | 64/64 | Correct |
+Calibre LVS returned **`CORRECT`** at all three levels. The counts below show how many ports, nets and instances matched after device reduction.
 
-**Design rules.** The project report records passing chip-level diffusion and metal-density checks. The final DRC run retained pad, seal-ring, process-notice and course-excluded checks. The project review treated those separately from layout defects. Foundry acceptance is pending confirmation.
+| Cell | Ports | Nets | Instances |
+| --- | ---: | ---: | ---: |
+| `AMP_BG` | 6/6 | 11/11 | 18/18 |
+| `BG` | 8/8 | 27/27 | 50/50 |
+| `TOP_BG` | 8/8 | 28/28 | 64/64 |
 
-**GDSII handoff.** XStream export reported zero errors and zero warnings. I imported the file into a separate library to check the cell hierarchy and reviewed the layer-mapping notices from import. The exported design then went to the project team for assembly.
+**Design rules.** The chip passed the diffusion and metal-density checks recorded in the project report. The final DRC run still listed pad and seal-ring checks, process notices and items excluded by the course. I reviewed these items separately. Foundry acceptance remains unconfirmed.
 
-*Figures and verification counts come from my 2026 project report. The design database, extracted netlist, process files and GDSII remain private.*
+**GDSII handoff.** XStream export reported zero errors and zero warnings. I imported the file into a separate library to check the cell hierarchy and reviewed the layer-mapping notices from import. I then sent the checked file to the project team.
+
+*The layout images, schematic and verification counts come from my 2026 project report. The design database, extracted netlist, process files and GDSII remain private.*
 
 ---
 

@@ -1,32 +1,38 @@
-# Selected radar and display implementation
+[← Portfolio](../../../README.md) · [Vehicle radar](../README.md) / Source guide
 
-These files are copied without functional changes from the supplied `esp32s3-final/main` archive. They document the radar, OLED, and display-data work described in the [project page](../README.md).
+# Radar and display source guide
 
-| Files | What to inspect |
+These eight C++ files come from the project’s ESP32-S3 firmware. They cover the route from UART input to the display and the direction command.
+
+| Implementation | What to inspect |
 | --- | --- |
-| [hlk_2450_parser.cpp](hlk_2450_parser.cpp) / [.h](hlk_2450_parser.h) | Byte framing, coordinate decoding, nearest-target selection, distance/angle conversion |
-| [radar_display.cpp](radar_display.cpp) / [.h](radar_display.h) | Radar reception task, decision sampling, UART direction output, display modes and freshness |
-| [ssd1309.cpp](ssd1309.cpp) / [.h](ssd1309.h) | Software I²C, page buffers, radar background, target overlay, and text/bit display |
-| [line_input.cpp](line_input.cpp) / [.h](line_input.h) | GPIO sensor states formatted for the eight-bit status display; not the STM32 steering controller |
+| [Radar parser](hlk_2450_parser.cpp) · [Header](hlk_2450_parser.h) | Frame boundaries, signed coordinates and nearest-target selection |
+| [Radar and display tasks](radar_display.cpp) · [Header](radar_display.h) | Decision window, UART output, mode changes and target expiry |
+| [SSD1309 driver](ssd1309.cpp) · [Header](ssd1309.h) | Software I²C, page buffers, cached background and target overlay |
+| [Line status](line_input.cpp) · [Header](line_input.h) | GPIO readings formatted for the eight-bit display |
 
-## Integration context
+## Configuration used with this source
 
-This subset is not a standalone build. It depends on ESP-IDF and FreeRTOS, application task startup, board pin/UART settings from `config.h`, and the `stm32_encoder` interface used to retrieve encoder display data. Those integration files are not bundled. No build or flashing command is claimed to work for this subset.
-
-The original board configuration includes private network settings and is deliberately excluded. Relevant non-secret settings used to interpret the code are:
-
-| Setting | Archived value |
-| --- | --- |
-| Radar UART baud | 256000 |
-| Display-only / settling delay | 0 ms / 0 ms |
-| Decision sampling window | 3000 ms |
-| Decision distance limits | 30–120 cm |
-| Decision deadband | ±500 centidegrees (±5°) |
+| Setting | Value |
+| --- | ---: |
+| Radar UART | 256,000 baud |
+| Display-only delay / settling delay | 0 ms / 0 ms |
+| Decision window | 3,000 ms |
+| Accepted distance | 30–120 cm |
+| Angular deadband | ±500 centidegrees (±5°) |
 | Minimum OLED update interval | 100 ms |
-| Display target timeout | 500 ms |
+| Target timeout | 500 ms |
 
-Some comments in `radar_display.cpp` still describe an older 5 s / 2 s / 5 s sequence; the configuration values above describe the supplied archive. Likewise, fallback macros in that file do not override definitions already provided by `config.h`.
+The board configuration overrides the fallback macros in `radar_display.cpp`. Some comments still describe an earlier sequence with five seconds for display, two for settling and five for sampling. The [prototype tests](../README.md#prototype-tests) used a GPIO interface, while this version sends a direction over UART.
 
-`HLK2450Parser::feed()` returns true when a complete frame boundary is consumed, including rejected frames. The included `radar_task` zero-initialises its output structure before each call; decision accumulation also checks the data's `valid` flag. `feed()` itself does not clear previously populated output on rejected frames, so a reused output object must not be treated as fresh merely because the function returned true. The header comment is less precise than the implementation on this point. Frame-marker checks are not a checksum or CRC.
+## How to interpret a parsed frame
 
-The report photographs and historical test counts are separate evidence. The supplied source uses UART direction messages, while the report documents a GPIO interface; no claim of exact firmware equivalence is made.
+`HLK2450Parser::feed()` returns true when it consumes a complete frame, including a rejected frame. The task zero-initializes the output structure before each call and checks `valid` before including a reading in a decision.
+
+The parser leaves an existing output unchanged on rejection. A caller that reuses an output object must clear it first to avoid mistaking stale data for a new target. Frame checks cover the header and tail only.
+
+## Integration requirements
+
+A full build needs ESP-IDF, FreeRTOS, application startup code, board configuration and the `stm32_encoder` interface for encoder readings. The public files omit those dependencies and private network settings. The selection is intended for source review.
+
+[← Return to the vehicle project](../README.md)

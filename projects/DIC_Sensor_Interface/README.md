@@ -1,81 +1,69 @@
-# Digital Calibration and Control for a PT100 Sensor Interface
+[← Portfolio](../../README.md) · 03 / Integrated circuits
 
-**Context:** Design of Integrated Circuits coursework, 2026  
-**Team:** six students across analogue, ADC, and digital subgroups  
-**Tools:** VHDL, Verilog, Vivado, Cadence Innovus
+# PT100 digital sensor interface
 
-## Overview
+**Design of Integrated Circuits** · Six-person team · 2026
 
-The course specified a PT100 temperature interface spanning −20 to +80 °C, a 10-second update interval, an out-of-range LED, and a 16-bit LSB-first serial output containing temperature and device identification fields. It supplied a linear calibration form; the fixed-point implementation was developed within the project.
+`VHDL` · `Verilog` · `Vivado` · `Cadence Innovus`
+
+I took the digital subsystem from VHDL and self-checking testbenches through Verilog conversion, placement and routing. It converts a 10-bit ADC reading to temperature, flags out-of-range inputs and sends a 16-bit serial frame. The routed block uses **533 standard cells**.
+
+[VHDL](src/vhdl/rtl/) · [Verilog](src/verilog/) · [Testbenches](tests/vhdl/) · [Implementation reports](results/)
 
 ## Digital architecture
 
-[![Digital subsystem RTL schematic](assets/digital-top-rtl.png)](assets/digital-top-rtl.png)
+[![Five RTL blocks for conversion control, calibration, timing, alarm and serial output](assets/digital-top-rtl.png)](assets/digital-top-rtl.png)
 
-*Figure 1. Vivado elaborated RTL view of the digital subsystem: calibration, clock divider, control FSM, alarm control, and serial output. The ADC connects through start/done/data signals. This is an RTL connectivity view, not a full mixed-signal chip schematic. Click any figure to view the original image.*
+*Vivado RTL view. The controller requests a conversion every 10 seconds. The serial output carries the temperature and device ID, least significant bit first.*
 
-## My contribution
+I designed the digital controller, calibration unit, clock divider, alarm and serializer. I also specified the ADC handshake. The digital side requests a conversion, then captures the result when the completion signal arrives. The ADC team implemented the synchronization and internal busy/load logic on its side. My digital teammate contributed to the report, which I reviewed.
 
-I implemented the digital subsystem, including calibration arithmetic, control FSM, serial output, alarm control, testbenches, and digital physical implementation. I also reviewed the overall report. My digital-subgroup partner contributed to report writing.
+## Fixed-point calibration
 
-I proposed the ADC–digital interface scheme, including conversion-start control, completion synchronisation, result capture, and the distinction between internal busy/load signals and external interfaces. The ADC subgroup implemented that scheme. I do not claim authorship of the ADC core.
+The course specified a linear calibration. I derived the slope from the endpoints, **−20 °C at code 78** and **+80 °C at code 946**. I chose 12 fractional bits after estimating the precision and hardware cost of different word lengths. Clamping keeps the reported temperature within the calibrated range while separate flags preserve the underflow or overflow condition.
 
-## Design decisions
-
-- Used Q12 fixed-point coefficients for linear ADC-to-temperature conversion after theoretical consideration of precision and hardware cost. Different word lengths were not compared through separate synthesis runs.
-- Clamped inputs outside the calibrated range and produced explicit out-of-range flags.
-- Used a digital-controlled conversion request and a completion/data interface to coordinate the ADC and digital controller.
-- Developed the coursework RTL in VHDL, then converted it to Verilog for backend implementation. I compared both versions using the same testbenches; this was simulation-based comparison, not formal equivalence checking.
-
-## Calibration analysis
-
-For ADC code `c`, the retained RTL implements:
+The [calibration RTL](src/verilog/Calibration_Unit.v) uses a Q12 coefficient of 4719, the nearest integer to 1000 × 4096 / 868. Adding 2048 before the right shift rounds the result to the nearest tenth of a degree.
 
 ```text
-c_clamped = clamp(c, 78, 946)
-temperature_x10 = -200 + (((c_clamped - 78) * 4719 + 2048) >> 12)
-temperature_C = temperature_x10 / 10
+x = clamp(c, 78, 946) - 78
+scaled = x * 4719 + 2048
+tenths = (scaled >> 12) - 200
+temperature_C = tenths / 10.0
 ```
 
-Mathematical enumeration of the 869 valid codes from 78 through 946 gives a maximum absolute deviation of approximately **0.052074 °C** from the ideal linear mapping. At code 936, the ideal value is approximately 78.847926 °C and the fixed-point output is 78.9 °C.
+Across all **869 valid codes**, mathematical enumeration gives a maximum absolute error of **0.052074 °C** relative to the ideal linear mapping. At code 936 the ideal value is 78.847926 °C and the fixed-point output is 78.9 °C. This calculation covers digital rounding and coefficient error. It excludes sensor and analog front-end error.
 
-This is digital conversion error relative to an ideal mapping, not measured sensor accuracy. The retained calibration testbench contains eight representative input cases, including boundaries and saturation; it does not constitute an exhaustive 1024-code RTL simulation.
+[![Calibration waveform showing captured ADC codes, signed outputs, range flags and completion pulses](assets/calibration-simulation.png)](assets/calibration-simulation.png)
 
-[![Calibration simulation waveform](assets/calibration-simulation.png)](assets/calibration-simulation.png)
+*The [calibration testbench](tests/vhdl/tb_Calibration_Unit.vhd) runs eight representative cases. Changing the input immediately after capture tests whether the block retains the intended code.*
 
-*Figure 2. Archived calibration-unit simulation showing input capture, fixed-point output, out-of-range flags, and completion pulses. Bus values are displayed in hexadecimal; the signed temperature field represents tenths of a degree Celsius. Inputs are deliberately changed after capture to exercise data retention. This illustrates selected test cases, not an exhaustive sweep.*
+## Verification
 
-## Verification and implementation
+I wrote the coursework design in VHDL and converted it to Verilog for physical implementation. I compared both versions using the same testbenches. The comparison covered simulated cases, without formal equivalence checking.
 
-ADC–digital subsystem simulation was completed during the project. The entire system, including power supply and instrumentation amplifier, was not integrated and verified as a complete chip.
+[![Top-level simulation of ADC requests, completion pulses, serial frames and alarms](assets/digital-top-simulation.png)](assets/digital-top-simulation.png)
 
-[![Digital top-level simulation waveform](assets/digital-top-simulation.png)](assets/digital-top-simulation.png)
+*The [top-level testbench](tests/vhdl/tb_Digital_Top.vhd) models ADC responses with varying latency and accelerates the update interval. The project also included ADC–digital subsystem simulation. The power supply and instrumentation amplifier remained outside the integrated test.*
 
-*Figure 3. Archived digital top-level testbench waveform showing ADC start/done handshakes, input codes, serial output bursts, and alarm activity. The ADC response is modelled by the testbench, with varying response latency; this screenshot is not evidence of transistor-level ADC co-simulation. Simulation timing is accelerated and does not represent the physical 10-second update interval.*
+## Physical implementation
 
-[![Digital subsystem physical layout in Innovus](assets/digital-layout.png)](assets/digital-layout.png)
+[![Innovus view of the placed and routed digital block and its power distribution](assets/digital-layout.png)](assets/digital-layout.png)
 
-*Figure 4. Innovus physical-layout overview of Digital_Top, showing the digital block and routing/power structures. It excludes the analogue front end and ADC. This layout image does not establish full-chip integration or signoff; the checks and remaining limits are listed below.*
+*The Innovus layout covers the digital block. The ADC and analog front end are separate.*
 
-Existing Digital_Top backend reports record:
+| Digital block at 1 MHz | Post-route result |
+| --- | ---: |
+| [Worst setup slack](results/phase1_2_setup_summary.rpt) | +871.255 ns · 0 failing paths |
+| [Worst hold slack](results/phase1_3_hold_summary.rpt) | +1.194 ns · 0 failing paths |
+| [Standard-cell area](results/area/phase1_4_report_area.rpt) | 13,311.693 µm² · 533 cells |
+| [Geometry](results/drc_geometry/phase1_6_verify_geometry.rpt), [connectivity](results/drc_geometry/phase1_6_verify_connectivity.rpt) and [antenna](results/drc_geometry/phase1_7_antenna_summary.rpt) | 0 reported violations |
 
-| Item | Recorded result |
-| --- | --- |
-| System-clock constraint | 1 MHz / 1000 ns |
-| Post-route setup WNS | +871.255 ns; zero violating timing paths |
-| Post-route hold WNS | +1.194 ns; zero violating timing paths |
-| Standard-cell area | 13,311.693 μm² |
-| Standard-cell instances | 533 |
-| Innovus geometry, connectivity, and antenna checks | Zero reported violations |
-| Output artifacts | GDS, DEF, routed netlist, and SDC retained locally |
+The setup report still flags excessive fanout. The course flow omitted [dedicated clock-tree synthesis](results/clock/phase1_8_ccopt_clock_tree_status.rpt), and the project does not establish clock skew, full foundry DRC or LVS signoff.
 
-**Limits:** the setup summary still reports max-fanout violations. No dedicated CTS step was performed, and no clock-tree skew/insertion-delay signoff is claimed. The reviewed archive contains no LVS or full foundry-signoff DRC report. Tool-level geometry checks do not substitute for those checks. These are existing project records; the backend flow has not been rerun for this portfolio.
+### Reading the source
 
-## Source and evidence
+For VHDL-2008 simulation, compile the [constants package](src/vhdl/pkg/) first, then the [RTL](src/vhdl/rtl/) and the selected [testbench](tests/vhdl/). The benches use `std.env.finish`. The [Verilog implementation](src/verilog/) uses the same calibration constants.
 
-- [VHDL RTL](src/vhdl/rtl/) and [constants package](src/vhdl/pkg/).
-- [VHDL testbenches](tests/vhdl/).
-- [Verilog RTL](src/verilog/).
-- [Selected backend reports](results/).
+---
 
-For VHDL simulation, compile the constants package first, then the RTL and the selected testbench; the tests use VHDL-2008 `std.env.finish`. Testbench clocks and accelerated timing parameters are simulation settings, not physical timing constraints. Original Vivado caches, process libraries, course handouts, and full team reports are not included.
+[← UMC 180 nm bandgap test chip](../UMC180_Bandgap/README.md) · [All projects](../../README.md) · [Bragg grating filters →](../EC-4PS-SBG_Photonic%20Filter/README.md)
