@@ -1,0 +1,108 @@
+[← Engineering portfolio](../../README.md)　/　Integrated circuits　/　02
+
+# UMC 180 nm bandgap reference test chip
+
+**Full-custom analog layout** · 3.3 V CMOS · 2026
+
+`Cadence Virtuoso` · `ADE L` · `Calibre nmDRC / nmLVS / xRC` · `XStream`
+
+I laid out a two-stage, Miller-compensated op-amp and integrated it into a bandgap reference core supplied by the course partner. The main constraint was fitting the amplifier around an existing ground connection while keeping the differential inputs symmetric.
+
+**Tape-out status** · I submitted the top-level GDSII to the project team for reticle assembly. We are awaiting silicon. All electrical results below come from amplifier simulations.
+
+[Layout decisions](#layout-decisions) · [Extracted results](#extracted-results) · [Chip integration](#chip-integration) · [Verification](#verification)
+
+[![Bandgap core with the PNP array on the left and the integrated amplifier at upper right](assets/bandgap-core.jpg)](assets/bandgap-core.jpg)
+
+*The integrated bandgap core. The 3 × 4 PNP array occupies the left half. The four large rectangles at upper right are the amplifier’s compensation capacitors.*
+
+## Layout decisions
+
+### Keep the input pair symmetric
+
+I split the PMOS input pair into unit devices and placed them in two rows with a common centroid. The two devices share the same average position in both directions, reducing sensitivity to first-order spatial gradients. I routed the two inputs out of the center and placed edge dummies around the array.
+
+```text
+D   A   B   B   A   D       A, B   PMOS input devices
+D   B   A   A   B   D       D      Edge dummy
+```
+
+I included the dummy transistors and resistors in the schematic so that layout-versus-schematic (LVS) checks also covered their connections. The second stage uses a series nulling resistor and a 2 × 2 array of metal–insulator–metal capacitors for Miller compensation.
+
+[![Final amplifier layout with the differential pair at left and four Miller capacitors at right](assets/amplifier-layout.jpg)](assets/amplifier-layout.jpg)
+
+*The amplifier’s stepped lower edge leaves room for the parent block’s ground connection.*
+
+<details>
+<summary>View the amplifier schematic and dummy devices</summary>
+
+[![Amplifier schematic with edge dummies grouped above the two gain stages](assets/amplifier-schematic.png)](assets/amplifier-schematic.png)
+
+*The upper box contains the dummy devices included in LVS. The lower circuit shows the PMOS differential pair, active load, common-source second stage and compensation network.*
+
+</details>
+
+### Fit the amplifier into the core
+
+A ground connection projected into the rectangular space I had reserved for the amplifier. I left the input pair in place, moved the bias mirror beneath the capacitor array, routed its drain connection on metal 3 and rebuilt the local ground path on metals 1 and 2.
+
+Two irregular spaces remained in the core. I used them for NMOS decoupling capacitors and added both devices to the schematic. This also helped satisfy local diffusion and metal-density requirements.
+
+[![Close-up of the relocated bias mirror and adjacent devices at the stepped block boundary](assets/integration-detail.jpg)](assets/integration-detail.jpg)
+
+*The bias devices fit beneath the left edge of the capacitor array. The matched input rows remain together on the left.*
+
+## Extracted results
+
+I used Calibre xRC to extract resistance, ground capacitance and coupling capacitance from the final amplifier layout, then loaded the DSPF netlist in ADE L. I compared the two input nets to check the symmetry of the routing.
+
+| Input | R segments | Ground C | Coupling C | Sum |
+| --- | ---: | ---: | ---: | ---: |
+| `VIN` | 25 | 1.60060 fF | 3.12988 fF | **4.73048 fF** |
+| `VIP` | 25 | 1.60060 fF | 3.12988 fF | **4.73048 fF** |
+
+The two sums agree at the precision shown in the extraction report. Segment counts describe the extracted network topology. Device mismatch and input offset would require separate analysis.
+
+### Schematic and post-layout AC simulations
+
+I compared the amplifier at the same process corner and supply voltage with a **1 pF load**. Unity-gain frequency fell by **1.73%** and phase margin fell by **1.24°**. Open-loop gain at 10 Hz changed by just **0.0066 dB**.
+
+| Amplifier metric | Schematic | Extracted | Change |
+| --- | ---: | ---: | ---: |
+| Open-loop gain at 10 Hz | 92.8708 dB | 92.8642 dB | −0.0066 dB |
+| Unity-gain frequency | 2.53998 MHz | 2.49607 MHz | −1.73% |
+| Phase margin at unity gain | 52.79° | 51.55° | −1.24° |
+| PSRR at 10 Hz | 117.5887 dB | 120.4043 dB | +2.8156 dB |
+| CMRR at 10 Hz | 95.2399 dB | 95.4376 dB | +0.1977 dB |
+
+*Source · Project report, §§4.1–4.2. The schematic gain uses the corrected 10 Hz waveform reading recorded in the report. These results cover the amplifier at one operating condition. Full-chip temperature drift and startup across process, voltage and temperature remain uncharacterized here.*
+
+## Chip integration
+
+The design has three levels. I connected the six-terminal amplifier (`AMP_BG`) inside the reference core (`BG`), then routed the core into the eight-pad test chip (`TOP_BG`). The top level includes ESD cells, power distribution, decoupling and a seal ring.
+
+Two open nets remained after integration. I traced the enable and bias-monitor paths between the core and their pads in Calibre RVE, added the missing metal 4 and via connections, and reran LVS.
+
+<p align="center">
+  <a href="assets/test-chip.png"><img src="assets/test-chip.png" width="490" alt="TOP_BG layout showing the core, eight peripheral pads, power grid and outer seal ring"></a>
+</p>
+
+*Top-level layout before fabrication. The pads expose power and ground, the two amplifier inputs, amplifier and reference outputs, a bias-current monitor and an enable signal.*
+
+## Verification
+
+| Calibre LVS level | Ports | Nets | Instances after reduction | Result |
+| --- | ---: | ---: | ---: | --- |
+| Amplifier · `AMP_BG` | 6/6 | 11/11 | 18/18 | Correct |
+| Bandgap core · `BG` | 8/8 | 27/27 | 50/50 | Correct |
+| Test chip · `TOP_BG` | 8/8 | 28/28 | 64/64 | Correct |
+
+**Design rules.** The project report records passing chip-level diffusion and metal-density checks. The final DRC run retained pad, seal-ring, process-notice and course-excluded checks. The project review treated those separately from layout defects. Foundry acceptance is pending confirmation.
+
+**GDSII handoff.** XStream export reported zero errors and zero warnings. I imported the file into a separate library to check the cell hierarchy and reviewed the layer-mapping notices from import. The exported design then went to the project team for assembly.
+
+*Figures and verification counts come from my 2026 project report. The design database, extracted netlist, process files and GDSII remain private.*
+
+---
+
+[← RISC-V processor](../CCIC_Risc%20V_CPU/README.md) · [All projects](../../README.md) · [PT100 sensor interface →](../DIC_Sensor_Interface/README.md)
