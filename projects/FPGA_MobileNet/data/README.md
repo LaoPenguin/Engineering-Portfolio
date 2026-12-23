@@ -2,7 +2,7 @@
 
 # Measurement notes
 
-The tables contain numeric extracts from the board runs and a separate RTL memory trace. Run `python -B verify.py` from this folder with Python 3.9 or later. The script checks the reported medians, paired wins, wait fraction and traffic arithmetic. It needs no board, model files or third-party packages.
+The tables contain numeric extracts from the board runs, an RTL memory trace and a separate scheduling study. Run `python -B verify.py` from this folder with Python 3.9 or later. The script checks the medians, paired comparisons, wait fraction, operator cycle totals, rank correlations and weight counts. It needs no board, model files or third-party packages.
 
 ## Timing
 
@@ -39,15 +39,29 @@ Each eliminated output write had eight useful bytes on a 32-byte port. Read savi
 
 These extracts omit input images, model parameters, hardware identifiers and raw USB traffic. The summary check cannot rerun the hardware or establish electrical timing compliance.
 
+## Operator profile
+
+[Operator measurements](operators.csv) group the two networks by layer type in the first build that supported both, CSA. PW denotes pointwise convolution. DW3 and DW5 are spatial depthwise kernels. RGB denotes the input stem. CONV3 covers other dense 3 × 3 convolutions. ADD, GAP and FC denote residual addition, global average pooling and the classifier.
+
+All counts except `layer_cycles_sum_30` refer to a single inference. The cycle field sums the measured layer times over 30 images, excluding 17 dispatcher cycles per layer. Adding 30 × 17 × the number of layers recovers the total in [timings.csv](timings.csv). Each operator share uses its own network's total as denominator. The comparison describes the two deployed workloads.
+
+The rank analysis compares the mean cycles saved in each of the 12 rows of [reuse.csv](reuse.csv) with either retained bytes or net read requests avoided. Each layer pair has one vote. Equal values receive average ranks. The coefficients describe these twelve boundaries. Several shapes occur more than once, and the pairs share the same implementation.
+
 ## Offline scheduling study
 
-I compared two software schedules for consecutive 1 × 1 convolutions at V4 layers 26 and 27. Both operate on a 14 × 14 grid. Reading every dense INT8 weight once costs 96 × 384 + 384 × 96 = 73,728 bytes. Both schedules avoid recomputation and retain intermediate data locally.
+[Schedule summaries](schedules.csv) cover layers 26 and 27 of V4 Conv Small. At each of 14 × 14 positions the first pointwise convolution expands 96 channels to 384, and the second projects 384 channels back to 96. There is no intervening depthwise layer. The spatial batches partition 196 positions in a single image. The total weight footprint is 2 × 96 × 384 = 73,728 bytes, or 2,304 distinct 32-byte words.
 
-| Schedule | Spatial batches | Peak logical bytes | Total weight bytes | Extra weight bytes |
-| --- | --- | ---: | ---: | ---: |
-| Fuse both batches, fixed 24-bit partial sums | 98 + 98 | 65,448 | 121,344 | 47,616 |
-| Fuse one batch, store the other expansion, vary partial-sum widths | 68 + 128 | 65,512 | 104,384 | 30,656 |
+| Trace | Scheduling rule |
+| --- | --- |
+| `fixed` | Two equal spatial batches with 24-bit partial sums. |
+| `mixed` | Fuse one batch and store the second expansion. Adapt partial-sum widths. |
+| `last-use` | Reclaim each prefix of expanded values once the last consumer has read it. |
+| `group-control`, `group-early` | Release weights by group. Compare deferred placement with earlier conversion at one spatial position. |
+| `word-control`, `word-early` | Refine release to individual words. Compare the two conversion orders again. |
+| `staggered` | Switch four positions at 208 channels and the remaining first-batch positions at 216. Stream four channels at a time. |
 
-I counted 1,488 versus 958 weight words read twice, at 32 bytes per word. Repeated traffic fell by 35.6%, and total weight traffic fell by 14.0%. Both replays matched 75,264 expansion bytes and 18,816 projection bytes on one reference input.
+The software replays count live input data, intermediate results, retained weights and scratch space. A 64 KiB budget (65,536 bytes) excludes residual storage, bias and quantization tables, width metadata, control and physical alignment. The replay of each schedule checks 75,264 expansion bytes and 18,816 projection bytes on one fixed input. All input vectors are read once, with no recomputation and no intermediate spills.
 
-This comparison changes the batch sizes, dataflow and partial-sum representation together. The 64 KiB logical budget (65,536 bytes) excludes residual storage, bias and quantization tables, width metadata, control and physical memory alignment. Its 24-byte margin in the second schedule is too small to infer a physical fit. These schedules have no board timings. The included Python check covers the board tables above, while this section records a separate software experiment.
+`words_once` and `words_twice` partition the distinct weight words by read count. `weight_bytes` includes all fetches. `extra_bytes` counts second fetches only. The best listed trace uses 98,304 total bytes of weight reads, with 24,576 repeated bytes. Relative to `fixed`, those two quantities fell by 18.99% and 48.39%, respectively. Multiple design choices change between the endpoints.
+
+The public script checks accounting on these extracts. Replaying the original weight addresses, checking the conditional bound and reproducing timing on the device require the full private deployment. The 64 KiB schedules have no measured FPGA latency.

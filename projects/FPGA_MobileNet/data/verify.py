@@ -39,6 +39,57 @@ def report(times, network, measure):
     return ms, wins
 
 
+def rank_agreement(x, y):
+    """Pearson correlation on midranks, including ties in either variable."""
+    def centered(a):
+        return [sum(t < v for t in a) + (a.count(v) - len(a)) / 2 for v in a]
+
+    x, y = centered(x), centered(y)
+    return sum(a * b for a, b in zip(x, y)) / (
+        sum(a * a for a in x) * sum(b * b for b in y)
+    ) ** 0.5
+
+
+def check_profile(times):
+    ops = read_table("operators.csv")
+    expected = {"V2": (64, 300774272, 6896776), "V4": (58, 186005568, 2091816)}
+    for name, (count, macs, nbytes) in expected.items():
+        items = [r for r in ops if r["model"] == name]
+
+        def total(field, rows=items):
+            return sum(int(r[field]) for r in rows)
+
+        require((total("layers"), total("macs"), total("output_bytes")) ==
+                (count, macs, nbytes), "Check operator aggregates")
+        runs = [int(r["csa_cycles"]) for r in times if r["network"] == name]
+        require(total("layer_cycles_sum_30") + count * 17 * len(runs) == sum(runs),
+                "Operator cycles do not reconcile with measured time")
+        dw = [r for r in items if r["op"] in ("DW3", "DW5")]
+        print(name, "depthwise shares (MAC, reads, cycles)",
+              *(f"{100 * total(k, dw) / total(k):.2f}%"
+                for k in ("macs", "read_beats", "layer_cycles_sum_30")))
+
+
+def check_schedules():
+    rows = read_table("schedules.csv")
+    require(len(rows) == len({r["schedule"] for r in rows}) == 8, "Missing schedule")
+    for r in rows:
+        require(int(r["batch_a"]) + int(r["batch_b"]) == 196, "Incomplete spatial grid")
+        first, second = int(r["words_once"]), int(r["words_twice"])
+        require(32 * (first + second) == 2 * 96 * 384, "Weight coverage")
+        require(32 * second == int(r["extra_bytes"]) and
+                32 * (first + 2 * second) == int(r["weight_bytes"]), "Weight reads")
+        require(int(r["peak_bytes"]) <= 65536, "Logical data budget exceeded")
+    name = {r["schedule"]: r for r in rows}
+    for family in ("word", "group"):
+        require(name[family + "-early"]["extra_bytes"] ==
+                name[family + "-control"]["extra_bytes"], "Early conversion control")
+    for k in ("extra_bytes", "weight_bytes"):
+        print("Fixed to staggered reduction", k,
+              f"{reduction(D(name['fixed'][k]), D(name['staggered'][k])):.2f}%")
+    require(int(name["staggered"]["extra_bytes"]) == 24576, "Staggered replay count")
+
+
 def main():
     times = read_table("timings.csv")
     require(len(times) == 60, "Expected 30 matched input rows per network")
@@ -78,6 +129,18 @@ def main():
     same_size = {int(r["producer"]): D(r["board_cycles_saved_mean"])
                  for r in pairs if int(r["retained_B"]) == 25_088}
     print(f"Cycles saved at 46-47 / 34-35  {same_size[46] / same_size[34]:.2f}x")
+    check_profile(times)
+    saves = [D(r["board_cycles_saved_mean"]) for r in pairs]
+    for k, rho in (("retained_B", 0.660), ("net_reads_saved", 0.979)):
+        value = rank_agreement([int(r[k]) for r in pairs], saves)
+        print(f"Spearman correlation with cycles saved, {k}  {value:.3f}")
+        require(round(value, 3) == rho, "Recheck rank correlation")
+    for net in ("V4", "V2"):
+        paired = [D(r["kl1_e2e_ms"]) - D(r["rl1_e2e_ms"])
+                  for r in times if r["network"] == net]
+        print(net, "paired host reduction (min, median, max in ms)",
+              *(f"{f:.4f}" for f in (min(paired), median(paired), max(paired))))
+    check_schedules()
     print("All summary checks passed.")
 
 
