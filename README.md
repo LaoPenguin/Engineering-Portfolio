@@ -2,7 +2,23 @@
 
 I’m an undergraduate in the joint Microelectronic Science and Engineering program at the **University of Electronic Science and Technology of China** and the **University of Glasgow**. I focus on digital IC design, computer architecture and AI hardware.
 
-[IC design](#integrated-circuits) · [Research and systems](#research-and-embedded-systems) · [GitHub](https://github.com/LaoPenguin)
+[FPGA thesis](#undergraduate-thesis) · [IC design](#integrated-circuits) · [Research and systems](#research-and-embedded-systems) · [GitHub](https://github.com/LaoPenguin)
+
+## Undergraduate thesis
+
+<table>
+  <tr>
+    <td width="34%" align="center">
+      <a href="projects/FPGA_MobileNet/README.md"><img src="projects/FPGA_MobileNet/assets/cover.svg" width="360" alt="MobileNetV2 and V4 on an Artix-7 FPGA with 24.5 KiB of on-chip reuse"></a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="projects/FPGA_MobileNet/README.md">MobileNet on an Artix-7 FPGA</a></strong><br>
+      <sub>Digital design &nbsp;·&nbsp; 2026 &nbsp;·&nbsp; Verilog / Vivado / Python</sub></p>
+      <p>I built an INT8 engine for MobileNetV2 and V4 Conv Small. Across four builds, I cut median V4 latency on the same FPGA by <strong>43.92%</strong>, from 461.747 to 258.935 ms. Keeping intermediate data in 24.5 KiB of on-chip memory saved the last <strong>17.104 ms</strong>.</p>
+      <a href="projects/FPGA_MobileNet/MobileNet.pdf">Four-page report</a> &nbsp;·&nbsp; <a href="projects/FPGA_MobileNet/README.md#board-results">Board results</a> &nbsp;·&nbsp; <a href="projects/FPGA_MobileNet/data/README.md">Data and calculations</a>
+    </td>
+  </tr>
+</table>
 
 ## Integrated circuits
 
