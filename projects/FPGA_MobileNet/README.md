@@ -1,92 +1,79 @@
-[← Portfolio](../../README.md) · Undergraduate thesis
+# Memory Traffic in a Shared FPGA Engine for MobileNetV2 and MobileNetV4 Conv Small
 
-# MobileNet on an Artix-7 FPGA
+**Zhenhuan Shao**<br>
+Microelectronic Science and Engineering, University of Electronic Science and Technology of China and University of Glasgow<br>
+Undergraduate thesis research report · December 2026
 
-**Programmable INT8 inference for MobileNetV2 and MobileNetV4 Conv Small** · 2026
+[Full report (PDF)](MobileNet.pdf) · [Offline article and interactive data (HTML)](MobileNet.html) · [Measurements and verification script](data/README.md)
 
-`Verilog-2001` · `Vivado 2024.2` · `XSim` · `Python` · `DDR3` · `USB`
+## Abstract
 
-I designed an INT8 image classifier that runs MobileNetV2 and MobileNetV4 Conv Small on one Artix-7 XC7A35T board. Across four builds, I reduced **median V4 FPGA latency from 461.747 to 258.935 ms** at 100 MHz. The biggest gain came from doing more arithmetic per clock and making fuller use of each memory read.
+On an eight-lane FPGA engine, depthwise convolutions accounted for 6.89% of the multiply–accumulates in MobileNetV2 and 51.65% of its memory reads. I extended the engine to MobileNetV4 Conv Small to study how the placement of a depthwise operation affects the cost of transferring its input. Retaining intermediate results in a 24.5 KiB store reduced median V4 inference time on the FPGA from 276.039 to 258.935 ms. Two tensors of equal size yielded a 3.32-fold difference in cycles saved. Their consumers made different use of each 32-byte read. Where expansion feeds projection directly, the storage problem shifts to the lifetime of partial sums. A separate software study examines that case under a 64 KiB limit.
 
-The last change was a trade-off. Reusing 24.5 KiB on chip saved **17.104 ms** per image at the median, but the host lost direct access to 12 intermediate results. I kept a full-readback build for debugging.
+## From MobileNetV2 to Conv Small
 
-[Four-page report](MobileNet.pdf) · [Architecture](#one-start-command) · [Board results](#board-results) · [Layer reuse](#which-outputs-stay-on-chip) · [Verification](#verification) · [Data and calculations](data/README.md)
+My first implementation used one bitstream for two MobileNetV2 classifiers. I loaded the 1,000-class ImageNet model, replaced it with a five-class flower classifier, and restored the original model. All 1,000 scores agreed between the two ImageNet runs. On 100 inputs per classifier, all 100,500 output bytes matched their integer references.
 
-## One start command
+The expanded block in [MobileNetV2](https://arxiv.org/abs/1801.04381) filters its widest tensor. [MobileNetV4](https://www.ecva.net/papers/eccv_2024/papers_ECCV/html/5647_ECCV_2024_paper.php) allows a depthwise filter before expansion, after expansion or in both places. Supporting Conv Small required two additional operator paths for dense multichannel 3 × 3 convolutions and 5 × 5 depthwise convolutions.
 
-[![The host loads a model over USB. A scheduler controls eight output lanes and a 24.5 KiB reuse path.](assets/system.svg)](assets/system.svg)
+[![Three residual paths showing where the depthwise filter acts in the deployed networks.](assets/blocks.svg)](assets/blocks.svg)
 
-*The host sends 150,528 INT8 bytes for each 224 × 224 RGB image. A single start command runs the network. The green path is active for selected pairs in the V4 performance build.*
-
-I first ran a 1,000-class MobileNetV2 model, loaded a five-class flower classifier, then switched back on the same bitstream. All 1,000 scores from the two ImageNet runs agreed. The FPGA reads a 128-byte descriptor for each layer to find its operation, tensor addresses, dimensions and tile sizes.
-
-I traced the first output of the V2 projection `block_2_project` to check the arithmetic. Its 144 products sum to −85,427. The final tile adds the bias of 77,260 once, giving −8,167, which requantizes to **−5**. An accidental ReLU would erase 34,559 negative values in this layer. All 75,264 outputs matched the integer reference in simulation.
+*Figure 1. At the same 14 × 14 resolution, V2 layer 40 filters 576 channels while V4 layer 25 filters 96. In the third block, layer 32 supplies both a depthwise filter and a later residual addition. The scheduler has to preserve both uses.*
 
 ## Board results
 
-[![V4 median FPGA time and end-to-end time across all four builds](assets/latency.svg)](assets/latency.svg)
+I tested both networks on the same Artix-7 XC7A35T at a nominal 100 MHz. Each build used the same 30 timed inputs per network after five warm-ups. The table reports medians. The host interval includes preprocessing, input transfer and checks, inference, polling, score transfer and decoding.
 
-*The same V4 model, weights and 30 timed images were used for each build, with five warm-ups before each group. Tests ran on one board in separate sessions. [Inspect all 60 paired rows for V2 and V4](data/timings.csv).*
-
-| V4 build | Change from previous build | FPGA median | End-to-end median | FPGA reduction |
-| --- | --- | ---: | ---: | ---: |
-| CSA | First V4 build, serial reads | 461.747 ms | 561.871 ms | — |
-| CSB | Up to 16 outstanding reads | 389.900 ms | 489.016 ms | 15.56% |
-| kl1 | Two terms per lane on selected layers and a packed row buffer | 276.039 ms | 372.143 ms | 29.20% |
-| rl1 | Cross-layer reuse | **258.935 ms** | **361.173 ms** | **6.20%** |
-
-I converted FPGA cycle counts at the nominal 100 MHz clock. End-to-end timing includes preprocessing, upload, waiting for the board and decoding the returned scores. It excludes loading the model, diagnostics and logging. The **43.92%** overall reduction compares the first and last V4 FPGA medians.
-
-The largest step combined two changes. On 28 pointwise and two 3 × 3 layers, eight lanes issue up to 16 multiply–accumulates per cycle. For six 5 × 5 depthwise layers, a row buffer uses all four 8-byte groups from each 32-byte read. The board comparison measures their combined effect.
-
-The last step reduced FPGA time on **30 of 30 V4 inputs**. End-to-end time also fell on all 30, with a 10.969 ms difference between medians (2.95%). V2 bypasses this new path. Its last two FPGA medians differed by only 29 cycles, both rounding to 738.748 ms.
-
-## Which outputs stay on chip?
-
-I checked both regular and residual consumers before suppressing a DDR3 write. Twelve of the thirteen adjacent pointwise-to-depthwise pairs had a single consumer. Layer 32 also feeds the residual addition at layer 37, so I kept its writeback.
-
-[![Two 25,088-byte maps save 29,429 and 97,795 board cycles because their consumers read differently](assets/reuse.svg)](assets/reuse.svg)
-
-*Each feature map covers 784 distinct 32-byte addresses. In the pre-reuse RTL trace, layer 35 read each once, while layer 47 read each four times. The bars show the measured cycle savings on the board. [Explore the 12 pairs](data/reuse.csv).*
-
-I now count the reads a change can eliminate before ranking pairs by tensor size. Layers 30–31 saved **443,947 cycles** on average. Layers 6–7 saved 174,208 even though their feature map was larger.
-
-Across 26 batches, the same buffer kept 583,296 useful bytes on chip per image. The native memory port saw 53,246 fewer reads and 72,912 fewer writes during computation, an **18.68% reduction in transactions**. Both builds ran 186,005,568 multiply–accumulates. Counting overlapping waits once, fewer wait cycles accounted for 90.7% of the mean cycle reduction.
-
-| After routing at 100 MHz | LUTs | Flip-flops | BRAM36 equivalents | DSPs | Setup / hold slack |
+| Cumulative implementation | V2 FPGA (ms) | V4 FPGA (ms) | V4 end to end (ms) | DSP | BRAM36 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| kl1 · full readback | 17,635 | 16,650 | 24 | 28 | +0.249 / +0.020 ns |
-| rl1 · layer reuse | 19,428 | 17,436 | 31.5 | 28 | +0.231 / +0.030 ns |
+| CSA · Serial reads | 997.583 | 461.747 | 561.871 | 20 | 24 |
+| CSB · Overlapping reads | 896.840 | 389.900 | 489.016 | 20 | 24 |
+| K · Paired issue and depthwise row storage | 738.748 | 276.039 | 372.143 | 28 | 24 |
+| R · Cross-layer retention | 738.748 | 258.935 | 361.173 | 28 | 31.5 |
 
-The faster build uses 93.40% of the available LUTs. Only 1,372 remain. With that margin and a 2.95% end-to-end improvement from reuse, I would measure upload and completion polling before adding another buffer.
+Across all four builds, median V4 FPGA time fell by 43.92%. The last change alone saved 17.104 ms (6.20%). V2 bypassed the new path. Its last two medians differ by only 29 cycles, which round to the same value in the table. Final utilization reached 19,428 of 20,800 LUTs. The retention path cost 1,793 LUTs and 7.5 equivalent BRAM36 blocks.
 
-## Verification
+### Which outputs should stay on chip?
 
-[![V4 layer visibility in rl1, with 12 local outputs and 46 readable from DDR3](assets/readback.svg)](assets/readback.svg)
+At layers 34 and 46, each producer writes 25,088 bytes. The 5 × 5 filter at layer 35 consumes all four channel groups in each returned word. The 3 × 3 filter at layer 47 requests that word four times. Keeping the two outputs on chip saved an average of 29,429 and 97,795 cycles, respectively.
 
-*Each square is one V4 layer, starting at zero. I checked the twelve local outputs at their write ports in simulation.*
+[![Twelve eligible V4 producer and consumer pairs sorted by size, with net reads avoided and measured cycles saved.](assets/reuse.svg)](assets/reuse.svg)
 
-| Reuse build | Test | Result against the integer reference |
-| --- | --- | ---: |
-| Board | V2 ImageNet and V4, 100 images each | 200,000 score bytes matched |
-| Board | One V4 image, 46 visible layers | 1,508,520 bytes matched |
-| Board | One V2 image, all 64 layers | 6,896,776 bytes matched |
-| XSim with behavioral memory | 100 V4 images, all 5,800 layer outputs | 209,181,600 bytes matched |
+*Figure 2. Across these twelve boundaries, Spearman rank correlation with cycles saved was 0.660 for output size and 0.979 for net reads avoided. Repeated tensor shapes and a shared memory interface limit this comparison to the observed design.*
 
-**Could stale DDR3 data pass the test?** In a post-calibration simulation, I filled the region for layer 42 with the bitwise inverse of the expected output. Layer 43 received all 2,352 local words correctly. The 18,816 bytes in DDR3 stayed inverted.
+The twelve pairs removed 53,246 reads and 72,912 writes per inference, an 18.68% reduction in native controller requests. A masked write occupies a full request. They do not measure energy or traffic at the DRAM pins.
 
-**Model accuracy.** Matching bytes checks whether the engine reproduced the integer model. In a separate CPU evaluation on 10,000 ImageNetV2 Matched Frequency images, V4 reached 58.64% top-1 with INT8 and 60.96% with FP32. I reused this evaluation set during development.
+### Verifying a tensor that never reaches DDR3
 
-**Open issue.** In strict DDR3 simulation, calibration took 3.152 ms against a 2 ms deadline, and refresh gaps exceeded the model limit during training. Successful inference after calibration leaves startup timing unresolved.
+[![Twelve of the 58 V4 outputs stay local. The remaining 46 can be inspected through DDR3.](assets/readback.svg)](assets/readback.svg)
 
-## Research in progress
+*Figure 3. With retention enabled, old external memory contents could conceal a missing write. In simulation I initialized the layer 42 region with the complement of its expected values. The 18,816 external bytes stayed inverted while layer 43 consumed 2,352 correct local words.*
 
-I asked how often two consecutive 1 × 1 layers would have to reload weights under a **64 KiB logical data budget**. In V4 layers 26–27, the first layer expands 96 channels to 384 and the next projects them back to 96. I started with two equal batches of 98 spatial positions.
+For one board input, all 1,508,520 accessible V4 bytes matched the reference. RTL simulation captured all 58 layer outputs over 100 inputs and matched 209,181,600 bytes. A separate board test matched all 200,000 final score bytes across 100 inputs per network. In the DDR3 startup simulation, calibration exceeded the 2 ms watchdog and refresh intervals exceeded the model limit during training. Cold-start reliability remains open.
 
-In a second schedule, I processed 68 positions by feeding expanded values directly into the projection, then stored expanded values for the other 128 positions. The new schedule also changed how I stored partial sums. It cut repeated weight reads from 47,616 to **30,656 bytes** in a software replay. Both schedules matched all 94,080 reference bytes. This [offline comparison](data/README.md#offline-scheduling-study) uses a separate memory budget from the FPGA measurements above.
+## Ongoing work on two adjacent pointwise layers
 
----
+In V4 layers 26–27, the expansion and projection are adjacent. Their two weight matrices occupy 73,728 bytes. A schedule can release each weight after its last use, so this footprint alone cannot decide whether a 64 KiB store suffices. Section VI of the report counts the inputs, weights and partial results that must coexist under a specified integer representation.
 
-My work covered the FPGA datapath, scheduling and verification. I used Codex to assist with RTL, scripts and documentation. The project uses pretrained MobileNet models and a vendor DDR3 controller.
+I then allowed weight rereads and replayed candidate schedules on one fixed input. All compute the same 14,450,688 multiply–accumulates, with no intermediate spills or recomputation. Each reproduces 75,264 expansion bytes and 18,816 projection bytes.
 
-[← All projects](../../README.md) · [PDF](MobileNet.pdf) · [Interactive report for offline use](MobileNet.html) · [Reproduce the calculations](data/README.md)
+| Schedule | Spatial partition | Peak logical bytes | Total weight reads (B) | Repeated reads (B) |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed 24-bit sums | 98 + 98 | 65,448 | 121,344 | 47,616 |
+| Word-level release | 80 + 116 | 65,536 | 98,624 | 24,896 |
+| Four-channel release, staggered switch | 81 + 115 | 65,536 | 98,304 | 24,576 |
+| Four-channel release, uniform switch | 81 + 115 | 65,536 | 98,304 | 24,576 |
+
+A uniform switch at 216 channels matched the staggered schedule and reduced the peak of the first batch by 28 bytes. The second batch still filled the entire store. The gain over the 80 + 116 control was just ten 32-byte reads.
+
+An apparent improvement came from running the last 114 positions in isolation. They needed only 24,544 more weight bytes, but the test assumed 49,184 bytes were available at entry. The complete 82 + 114 runs passed on just 48,864 bytes. Section VII examines all 195 spatial splits and shows why **24,576 extra bytes is the minimum under the stated two-batch rules**. Allowing delayed input arrival or unrestricted interleaving changes the problem.
+
+Whether the saving justifies the cost of packing partial sums and serving simultaneous memory accesses remains an engineering question. **The 64 KiB study is a software replay.** It has no measured FPGA latency.
+
+## Research materials
+
+The [data supplement](data/README.md) includes the matched timing rows, operator profiles, layer-pair measurements, fourteen complete schedule summaries and a Python checker. The [article](MobileNet.html) embeds the figures and data for offline reading. The PDF includes the integer arithmetic, the simulation ablation, the storage bound and its assumptions, and the references.
+
+I designed and evaluated the datapath and scheduler using pretrained MobileNet models and a vendor DDR3 controller. I used Codex to assist with RTL, scripts and documentation.
+
+[Return to the engineering portfolio](../../README.md)

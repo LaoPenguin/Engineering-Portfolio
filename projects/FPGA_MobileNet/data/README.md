@@ -1,4 +1,4 @@
-[← MobileNet on an Artix-7 FPGA](../README.md)
+[← Memory Traffic in a Shared FPGA Engine](../README.md)
 
 # Measurement notes
 
@@ -58,10 +58,27 @@ The rank analysis compares the mean cycles saved in each of the 12 rows of [reus
 | `last-use` | Reclaim each prefix of expanded values once the last consumer has read it. |
 | `group-control`, `group-early` | Release weights by group. Compare deferred placement with earlier conversion at one spatial position. |
 | `word-control`, `word-early` | Refine release to individual words. Compare the two conversion orders again. |
-| `staggered` | Switch four positions at 208 channels and the remaining first-batch positions at 216. Stream four channels at a time. |
+| `margin` | Use 81 + 115 positions with 8-channel updates and leave 77 bytes unused. |
+| `eight-staggered`, `eight-uniform` | Start with 136 fused channels, then retire 8 channels per step. Vary the switch point as below. |
+| `staggered`, `uniform` | Start with 128 fused channels, then retire 4 channels per step. Four positions switch at 208 instead of 216 in the staggered case. All 81 switch at 216 in the uniform case. |
+| `panel-26`, `panel-27` | Complete both batches for a split of 82 + 114. Begin one projection panel in B after 26 or 27 expansion groups, respectively. |
 
 The software replays count live input data, intermediate results, retained weights and scratch space. A 64 KiB budget (65,536 bytes) excludes residual storage, bias and quantization tables, width metadata, control and physical alignment. The replay of each schedule checks 75,264 expansion bytes and 18,816 projection bytes on one fixed input. All input vectors are read once, with no recomputation and no intermediate spills.
 
-`words_once` and `words_twice` partition the distinct weight words by read count. `weight_bytes` includes all fetches. `extra_bytes` counts second fetches only. The best listed trace uses 98,304 total bytes of weight reads, with 24,576 repeated bytes. Relative to `fixed`, those two quantities fell by 18.99% and 48.39%, respectively. Multiple design choices change between the endpoints.
+`words_once` and `words_twice` partition the distinct weight words by read count. `weight_bytes` includes all fetches. `extra_bytes` counts second fetches only. Each of the two lowest-traffic traces uses 98,304 total bytes of weight reads, with 24,576 repeated bytes. Relative to `fixed`, those two quantities fell by 18.99% and 48.39%, respectively. The 80 + 116 word-level control costs just 320 more bytes. Batch size, the initial channel count, the retained words and the release policy all change between these two runs.
 
-The public script checks accounting on these extracts. Replaying the original weight addresses, checking the conditional bound and reproducing timing on the device require the full private deployment. The 64 KiB schedules have no measured FPGA latency.
+In the 4-channel cases the first-batch peaks are 65,521 bytes (staggered) and 65,493 bytes (uniform). Both entire runs peak at 65,536 bytes in the second batch. Just before releasing the expansion weights for group 30, direct placement would use 65,688 bytes. Temporarily holding 19 fragments of 8 bytes each in the 168 bytes of scratch already charged to the schedule keeps the total at 65,536. Releasing 768 weight bytes and moving the fragments back leaves 64,920. The checker evaluates these identities separately from the CSV totals.
+
+### Why an isolated batch is excluded
+
+In the two complete 82 + 114 schedules, the first batch leaves 48,864 weight bytes available for the second. The other 24,864 must be read again. The peak in the first batch is 65,534 bytes. Advancing the projection start from group 27 to group 26 lowers the peak in the second batch from 65,526 to 65,382 bytes.
+
+An additional experiment starts directly with the last 114 positions and grants them 49,184 weight bytes. With projection beginning at group 24, that batch requires only 24,544 more bytes and peaks at 65,519 bytes. The replay covers 43,776 expansion and 10,944 projection bytes. This control has no observation for the first 82 positions, so it has no full-run traffic figure and is excluded from the fourteen complete rows.
+
+### What the lower bound assumes
+
+Section VII treats a restricted family of two sequential batches. Both use dense weights and read each input once. The 32-byte traffic count includes any intermediate spills and reloads. A position in A can switch once, with at most one projection panel advancing ahead of its unfinished peers. The old state coexists with the incoming weights. All inputs of B are present at entry. B uses 8-channel expansion groups and full 8 × 8 projection blocks. Individual expansion weight words can be released early only at the last one or two positions finishing a group. With two positions, unfinished expansion accumulators must cover the linear interval over independent input bytes, with at most 64 scalar multiply–accumulates between observations.
+
+A target of 24,544 extra bytes leaves only 82 + 114 after the first necessary checks across the 195 splits. The two cases at the end of Section VII exclude it. This establishes 24,576 extra bytes in that family. Removing the extra accumulator assumption while retaining two-position release leaves an interval of 24,544 to 24,576 bytes. The argument does not cover arbitrary interleaving or delayed arrival of B inputs.
+
+The public script checks accounting on these extracts and the arithmetic at the reported cuts. Replaying the original weight addresses, checking the conditional bound and reproducing timing on the device require the full private deployment. The 64 KiB schedules have no measured FPGA latency.

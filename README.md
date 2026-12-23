@@ -9,13 +9,13 @@ I’m an undergraduate in the joint Microelectronic Science and Engineering prog
 <table>
   <tr>
     <td width="34%" align="center">
-      <a href="projects/FPGA_MobileNet/README.md"><img src="projects/FPGA_MobileNet/assets/cover.svg" width="360" alt="MobileNetV2 and V4 on an Artix-7 FPGA with 24.5 KiB of on-chip reuse"></a>
+      <a href="projects/FPGA_MobileNet/README.md"><img src="projects/FPGA_MobileNet/assets/cover.svg" width="360" alt="The depthwise filter follows expansion in MobileNetV2 and precedes it in a MobileNetV4 Conv Small block."></a>
     </td>
     <td valign="middle">
-      <p><strong><a href="projects/FPGA_MobileNet/README.md">MobileNet on an Artix-7 FPGA</a></strong><br>
+      <p><strong><a href="projects/FPGA_MobileNet/README.md">Memory Traffic in a Shared FPGA Engine for MobileNetV2 and MobileNetV4 Conv Small</a></strong><br>
       <sub>Digital design &nbsp;·&nbsp; 2026 &nbsp;·&nbsp; Verilog / Vivado / Python</sub></p>
-      <p>I built an INT8 engine for MobileNetV2 and V4 Conv Small. Across four builds, I cut median V4 latency on the same FPGA by <strong>43.92%</strong>, from 461.747 to 258.935 ms. Keeping intermediate data in 24.5 KiB of on-chip memory saved the last <strong>17.104 ms</strong>.</p>
-      <a href="projects/FPGA_MobileNet/MobileNet.pdf">Four-page report</a> &nbsp;·&nbsp; <a href="projects/FPGA_MobileNet/README.md#board-results">Board results</a> &nbsp;·&nbsp; <a href="projects/FPGA_MobileNet/data/README.md">Data and calculations</a>
+      <p>Depthwise layers accounted for 6.89% of the multiply–accumulates in MobileNetV2 but issued 51.65% of the reads. I extended the engine to V4 Conv Small to study which intermediate results were worth keeping on chip. Across four implementations, median V4 inference time on the same Artix-7 fell from 461.747 to 258.935 ms.</p>
+      <a href="projects/FPGA_MobileNet/MobileNet.pdf">Research report (PDF)</a> &nbsp;·&nbsp; <a href="projects/FPGA_MobileNet/README.md#board-results">Board results</a> &nbsp;·&nbsp; <a href="projects/FPGA_MobileNet/data/README.md">Data and calculations</a>
     </td>
   </tr>
 </table>

@@ -72,7 +72,7 @@ def check_profile(times):
 
 def check_schedules():
     rows = read_table("schedules.csv")
-    require(len(rows) == len({r["schedule"] for r in rows}) == 8, "Missing schedule")
+    require(len(rows) == len({r["schedule"] for r in rows}) == 14, "Missing schedule")
     for r in rows:
         require(int(r["batch_a"]) + int(r["batch_b"]) == 196, "Incomplete spatial grid")
         first, second = int(r["words_once"]), int(r["words_twice"])
@@ -84,10 +84,49 @@ def check_schedules():
     for family in ("word", "group"):
         require(name[family + "-early"]["extra_bytes"] ==
                 name[family + "-control"]["extra_bytes"], "Early conversion control")
+    for prefix in ("", "eight-"):
+        for key in ("peak_bytes", "words_once", "words_twice", "weight_bytes", "extra_bytes"):
+            require(name[prefix + "staggered"][key] == name[prefix + "uniform"][key],
+                    "Staggered and uniform schedules disagree")
     for k in ("extra_bytes", "weight_bytes"):
-        print("Fixed to staggered reduction", k,
-              f"{reduction(D(name['fixed'][k]), D(name['staggered'][k])):.2f}%")
-    require(int(name["staggered"]["extra_bytes"]) == 24576, "Staggered replay count")
+        print("Fixed to uniform reduction", k,
+              f"{reduction(D(name['fixed'][k]), D(name['uniform'][k])):.2f}%")
+    require(int(name["uniform"]["extra_bytes"]) == 24576, "Uniform replay count")
+    require(int(name["word-control"]["extra_bytes"]) - int(name["uniform"]["extra_bytes"]) == 320,
+            "Check improvement over the 80+116 control")
+
+    def live(g):
+        return 115 * (96 + 8 * g) + 49152 - 768 * (g - 1) + 168
+
+    require((live(29), live(30), live(30) - 19 * 8, live(30) - 768) ==
+            (65536, 65688, 65536, 64920), "Second-batch occupancy around group 30")
+    first_step = 81 * (168 + 163) - 144 + 38656 + 168
+    require((first_step, first_step + 256, first_step + 256 - 4 * 81) ==
+            (65491, 65747, 65423), "First-batch retirement")
+    print("Second batch before release, groups 29 and 30", live(29), live(30) - 152)
+    for key in ("panel-26", "panel-27"):
+        row = name[key]
+        require([int(row[k]) for k in ("batch_a", "batch_b", "peak_bytes", "extra_bytes")] ==
+                [82, 114, 65534, 24864], "Missing 82 + 114 control")
+        require(32 * int(row["words_once"]) == 48864, "Batch A handoff")
+    require(all(int(row["extra_bytes"]) >= 24576 for row in rows),
+            "A listed schedule improved on the reported minimum")
+
+
+def check_cut_arithmetic():
+    """Check numerical consequences of the stated cut parameters, not the search."""
+    cap, words = 65536, 73728
+    budget = words - (24576 - 32)
+    require(budget == 49184, "One-word improvement target")
+    require(49184 + 24544 == 48864 + 24864 == words, "Incomplete second batch")
+    slack_bits = 8 * (cap + 10496 - budget) - 82 * (768 + 1838)
+    required = 192 * (384 - 14 * 8) - 32 * (slack_bits // 256)
+    slow = cap + 64 * 251 + 16 - 114 * 264
+    fast_limit = 53952 + 55552 - budget
+    require((slack_bits, required, slow) == (1092, 52096, 51520), "Slowest position")
+    require((fast_limit, 996 * 64) == (60320, 63744), "Fastest position")
+    require(196 * 2677 - cap * 8 == 404, "Single-read storage excess")
+    print("82 + 114 conditional inequalities", slow, "<", required, "and", fast_limit, "<", 996 * 64)
 
 
 def main():
@@ -141,6 +180,7 @@ def main():
         print(net, "paired host reduction (min, median, max in ms)",
               *(f"{f:.4f}" for f in (min(paired), median(paired), max(paired))))
     check_schedules()
+    check_cut_arithmetic()
     print("All summary checks passed.")
 
 
