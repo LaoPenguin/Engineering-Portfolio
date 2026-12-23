@@ -38,3 +38,16 @@ Layer numbers start at zero. Each row joins a pointwise producer to its only con
 Each eliminated output write had eight useful bytes on a 32-byte port. Read savings include one avoided completion read per pair. Each additional batch costs 11 reads for descriptors, quantization headers and completion. The measured pre-reuse total of 425,789 reads and 249,717 writes falls to 372,543 and 176,805. The 18.68% reduction describes **native port transactions**. DRAM pin activity and energy were outside this measurement.
 
 These extracts omit input images, model parameters, hardware identifiers and raw USB traffic. The summary check cannot rerun the hardware or establish electrical timing compliance.
+
+## Offline scheduling study
+
+I compared two software schedules for consecutive 1 × 1 convolutions at V4 layers 26 and 27. Both operate on a 14 × 14 grid. Reading every dense INT8 weight once costs 96 × 384 + 384 × 96 = 73,728 bytes. Both schedules avoid recomputation and retain intermediate data locally.
+
+| Schedule | Spatial batches | Peak logical bytes | Total weight bytes | Extra weight bytes |
+| --- | --- | ---: | ---: | ---: |
+| Fuse both batches, fixed 24-bit partial sums | 98 + 98 | 65,448 | 121,344 | 47,616 |
+| Fuse one batch, store the other expansion, vary partial-sum widths | 68 + 128 | 65,512 | 104,384 | 30,656 |
+
+I counted 1,488 versus 958 weight words read twice, at 32 bytes per word. Repeated traffic fell by 35.6%, and total weight traffic fell by 14.0%. Both replays matched 75,264 expansion bytes and 18,816 projection bytes on one reference input.
+
+This comparison changes the batch sizes, dataflow and partial-sum representation together. The 64 KiB logical budget (65,536 bytes) excludes residual storage, bias and quantization tables, width metadata, control and physical memory alignment. Its 24-byte margin in the second schedule is too small to infer a physical fit. These schedules have no board timings. The included Python check covers the board tables above, while this section records a separate software experiment.
